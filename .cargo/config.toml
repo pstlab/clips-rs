@@ -1,2 +1,0 @@
-[env]
-CLIPS_SOURCE_DIR = { value = "clips-sys/clips_source", relative = true }
