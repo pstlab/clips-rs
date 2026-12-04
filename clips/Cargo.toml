@@ -10,5 +10,8 @@ readme = "../README.md"
 keywords = ["clips", "expert-system", "rules", "rete", "ai"]
 categories = ["api-bindings"]
 
+[lib]
+name = "clips"
+
 [dependencies]
 clips-rs-sys = { version = "0.1.0", path = "../clips-sys" }

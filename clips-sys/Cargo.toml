@@ -11,6 +11,9 @@ links = "clips"
 keywords = ["clips", "expert-system", "rules", "rete", "ffi"]
 categories = ["external-ffi-bindings"]
 
+[lib]
+name = "clips_sys"
+
 [build-dependencies]
 bindgen = "0.73.2"
 cc = "1.0.50"
