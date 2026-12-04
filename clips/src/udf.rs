@@ -60,10 +60,10 @@ impl<'a> UdfEnv<'a> {
     ///     ClipsValue::Void()
     /// }).unwrap();
     /// ```
-    pub fn fact_builder<'b>(&'b mut self, template_name: &str) -> Result<FactBuilder<'b>, ClipsError> {
-        let template_name_cstr = CString::new(template_name)?;
+    pub fn fact_builder<'b>(&'b mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'b>, ClipsError> {
+        let template_name_cstr = CString::new(template_name.as_ref())?;
         let raw = unsafe { clips::CreateFactBuilder(self.env.raw, template_name_cstr.as_ptr()) };
-        if raw.is_null() { Err(ClipsError::DeftemplateNotFoundError(template_name.to_owned())) } else { Ok(FactBuilder::new(self.env.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::DeftemplateNotFoundError(template_name.as_ref().to_owned())) } else { Ok(FactBuilder::new(self.env.clone(), raw)) }
     }
 
     /// Creates a [`FactModifier`] to update slot values of an existing [`Fact`].

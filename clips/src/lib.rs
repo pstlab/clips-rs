@@ -50,7 +50,7 @@
 //! env.load_from_str("(deftemplate person (slot name) (slot age))").unwrap();
 //!
 //! // Or load from a file
-//! // env.load(std::path::Path::new("knowledge.clp")).unwrap();
+//! // env.load("knowledge.clp").unwrap();
 //! ```
 //!
 //! ### Working with Facts
@@ -282,7 +282,8 @@ impl Environment {
     ///     .put_int("age", 30).unwrap()
     ///     .assert().unwrap();
     /// ```
-    pub fn fact_builder<'env>(&'env mut self, template_name: &str) -> Result<FactBuilder<'env>, ClipsError> {
+    pub fn fact_builder<'env>(&'env mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'env>, ClipsError> {
+        let template_name = template_name.as_ref();
         let template_name_cstr = CString::new(template_name)?;
         let raw = unsafe { clips::CreateFactBuilder(self.inner.raw, template_name_cstr.as_ptr()) };
         if raw.is_null() { Err(ClipsError::DeftemplateNotFoundError(template_name.to_owned())) } else { Ok(FactBuilder::new(self.inner.clone(), raw)) }
@@ -430,11 +431,11 @@ impl Environment {
     ///     },
     /// ).unwrap();
     /// ```
-    pub fn add_udf<F>(&mut self, name: &str, return_types: Vec<Type>, min_args: u16, max_args: u16, arg_types: Vec<Vec<Type>>, function: F) -> Result<(), ClipsError>
+    pub fn add_udf<F>(&mut self, name: impl AsRef<str>, return_types: Vec<Type>, min_args: u16, max_args: u16, arg_types: Vec<Vec<Type>>, function: F) -> Result<(), ClipsError>
     where
         F: Fn(&mut UdfEnv<'_>, &mut UDFContext) -> ClipsValue + 'static,
     {
-        udf::register_udf(&self.inner, name, return_types, min_args, max_args, arg_types, function)
+        udf::register_udf(&self.inner, name.as_ref(), return_types, min_args, max_args, arg_types, function)
     }
 
     /// Clears all constructs (facts, rules, templates) from the environment.
@@ -455,7 +456,8 @@ impl Environment {
     /// # Errors
     ///
     /// Returns `ClipsError::LoadFromStringError` if parsing fails.
-    pub fn load_from_str(&mut self, string: &str) -> Result<(), ClipsError> {
+    pub fn load_from_str(&mut self, string: impl AsRef<str>) -> Result<(), ClipsError> {
+        let string = string.as_ref();
         if unsafe { clips::LoadFromString(self.inner.raw, string.as_ptr() as *const c_char, string.len()) } { Ok(()) } else { Err(ClipsError::LoadFromStringError(string.to_owned())) }
     }
 
@@ -471,8 +473,8 @@ impl Environment {
     /// `ClipsError::InvalidStringError` if it contains an interior NUL byte,
     /// `ClipsError::LoadOpenFileError` if the file cannot be opened,
     /// or `ClipsError::LoadParsingError` if parsing fails.
-    pub fn load(&mut self, path: &Path) -> Result<(), ClipsError> {
-        let path_str = path.to_str().ok_or(ClipsError::InvalidPathError)?;
+    pub fn load(&mut self, path: impl AsRef<Path>) -> Result<(), ClipsError> {
+        let path_str = path.as_ref().to_str().ok_or(ClipsError::InvalidPathError)?;
         let path_cstr = CString::new(path_str)?;
         let load_error = unsafe { clips::Load(self.inner.raw, path_cstr.as_ptr()) };
 
@@ -496,7 +498,8 @@ impl Environment {
     ///
     /// Returns `ClipsError::InvalidStringError` if the string contains an interior NUL byte,
     /// or `ClipsError::BuildParsingError` if the construct is invalid.
-    pub fn build(&mut self, construct: &str) -> Result<(), ClipsError> {
+    pub fn build(&mut self, construct: impl AsRef<str>) -> Result<(), ClipsError> {
+        let construct = construct.as_ref();
         let construct_cstr = CString::new(construct)?;
         let build_error = unsafe { clips::Build(self.inner.raw, construct_cstr.as_ptr()) };
         match build_error {
@@ -668,14 +671,14 @@ mod tests {
     #[ignore]
     fn test_load_from_file() {
         let mut env = Environment::new().unwrap();
-        let result = env.load(Path::new("test.clp"));
+        let result = env.load("test.clp");
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_load_from_file_error() {
         let mut env = Environment::new().unwrap();
-        let result = env.load(Path::new("non_existent_file.clp"));
+        let result = env.load("non_existent_file.clp");
         assert!(matches!(result, Err(ClipsError::LoadOpenFileError(_))));
     }
 

@@ -62,15 +62,15 @@ impl<'env> MultifieldBuilder<'env> {
     }
 
     /// Appends a symbol (unquoted atom) to the multifield.
-    pub fn put_symbol(self, value: &str) -> Result<Self, ClipsError> {
-        let value_cstr = CString::new(value)?;
+    pub fn put_symbol(self, value: impl AsRef<str>) -> Result<Self, ClipsError> {
+        let value_cstr = CString::new(value.as_ref())?;
         unsafe { clips::MBAppendSymbol(self.raw, value_cstr.as_ptr()) };
         Ok(self)
     }
 
     /// Appends a quoted string value to the multifield.
-    pub fn put_string(self, value: &str) -> Result<Self, ClipsError> {
-        let value_cstr = CString::new(value)?;
+    pub fn put_string(self, value: impl AsRef<str>) -> Result<Self, ClipsError> {
+        let value_cstr = CString::new(value.as_ref())?;
         unsafe { clips::MBAppendString(self.raw, value_cstr.as_ptr()) };
         Ok(self)
     }
