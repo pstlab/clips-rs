@@ -1,0 +1,16 @@
+[package]
+name = "clips-rs-sys"
+description = "Low-level FFI bindings to the CLIPS 6.4 expert system C library"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+links = "clips"
+keywords = ["clips", "expert-system", "rules", "rete", "ffi"]
+categories = ["external-ffi-bindings"]
+
+[build-dependencies]
+bindgen = "0.73.2"
+cc = "1.0.50"
