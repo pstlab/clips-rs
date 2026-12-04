@@ -133,7 +133,7 @@
 //! let mf = env.multifield_builder(3).unwrap()
 //!     .put_int(42)
 //!     .put_symbol("test").unwrap()
-//!     .put_float(3.14)
+//!     .put_float(2.15)
 //!     .create();
 //!
 //! println!("Multifield length: {}", mf.len());
@@ -785,7 +785,7 @@ mod tests {
     #[test]
     fn test_multifield_builder() {
         let mut env = Environment::new().unwrap();
-        let multifield = env.multifield_builder(3).unwrap().put_int(42).put_float(3.14).put_symbol("test_symbol").unwrap().create();
+        let multifield = env.multifield_builder(3).unwrap().put_int(42).put_float(2.15).put_symbol("test_symbol").unwrap().create();
         assert!(!multifield.is_empty());
         assert_eq!(multifield.len(), 3);
     }
