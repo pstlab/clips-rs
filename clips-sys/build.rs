@@ -15,8 +15,8 @@ fn regex_escape(s: &str) -> String {
 
 fn main() {
     println!("cargo:rerun-if-env-changed=CLIPS_SOURCE_DIR");
-    let clips_source_dir = env::var("CLIPS_SOURCE_DIR").expect("Environment variable CLIPS_SOURCE_DIR is not set.");
-    let clips_source_path = PathBuf::from(&clips_source_dir);
+    let clips_source_path = env::var_os("CLIPS_SOURCE_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("clips_source"));
+    let clips_source_dir = clips_source_path.to_string_lossy().into_owned();
 
     // 1. Compile CLIPS
     let mut build = cc::Build::new();

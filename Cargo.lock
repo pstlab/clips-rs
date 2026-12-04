@@ -74,14 +74,14 @@ dependencies = [
 
 [[package]]
 name = "clips-rs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clips-rs-sys",
 ]
 
 [[package]]
 name = "clips-rs-sys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bindgen",
  "cc",
