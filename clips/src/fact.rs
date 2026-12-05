@@ -1,4 +1,4 @@
-use crate::{ClipsError, EnvironmentInner, value::Multifield};
+use crate::{ClipsError, EnvironmentInner, MultifieldBuilder, value::Multifield};
 use clips_sys::clips;
 use std::{
     ffi::{self, CString},
@@ -134,6 +134,15 @@ impl<'env> FactBuilder<'env> {
         let raw = unsafe { clips::FBAssert(self.raw) };
         if raw.is_null() { Err(ClipsError::AssertFactError) } else { Ok(Fact::new(self.env.clone(), raw)) }
     }
+
+    /// Creates a multifield builder for constructing a multifield value to be assigned to a slot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the multifield builder cannot be created.
+    pub fn multifield_builder(&mut self, size: usize) -> Result<MultifieldBuilder<'_>, ClipsError> {
+        self.env.multifield_builder(size)
+    }
 }
 
 impl Drop for FactBuilder<'_> {
@@ -234,6 +243,15 @@ impl<'env> FactModifier<'env> {
     pub fn modify(self) -> Result<Fact, ClipsError> {
         let raw = unsafe { clips::FMModify(self.raw) };
         if raw.is_null() { Err(ClipsError::ModifyFactError) } else { Ok(Fact::new(self.env.clone(), raw)) }
+    }
+
+    /// Creates a multifield builder for constructing a multifield value to be assigned to a slot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the multifield builder cannot be created.
+    pub fn multifield_builder(&mut self, size: usize) -> Result<MultifieldBuilder<'_>, ClipsError> {
+        self.env.multifield_builder(size)
     }
 }
 

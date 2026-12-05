@@ -132,8 +132,7 @@ impl<'a> UdfEnv<'a> {
     /// }).unwrap();
     /// ```
     pub fn multifield_builder<'b>(&'b mut self, size: usize) -> Result<MultifieldBuilder<'b>, ClipsError> {
-        let raw = unsafe { clips::CreateMultifieldBuilder(self.env.raw, size) };
-        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(format!("Failed to create multifield builder with size {size}"))) } else { Ok(MultifieldBuilder::new(self.env.clone(), raw)) }
+        self.env.multifield_builder(size)
     }
 
     /// Retracts a [`Fact`] from the environment.

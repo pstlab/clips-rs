@@ -232,6 +232,17 @@ struct EnvironmentInner {
     udfs: std::cell::RefCell<Vec<*mut udf::UdfData>>,
 }
 
+impl EnvironmentInner {
+    fn new() -> Result<Self, ClipsError> {
+        let raw = unsafe { clips::CreateEnvironment() };
+        if raw.is_null() { Err(ClipsError::CreateEnvironmentError) } else { Ok(Self { raw, udfs: std::cell::RefCell::new(Vec::new()) }) }
+    }
+
+    pub(crate) fn multifield_builder<'a>(self: &Rc<Self>, size: usize) -> Result<MultifieldBuilder<'a>, ClipsError> {
+        let raw = unsafe { clips::CreateMultifieldBuilder(self.raw, size) };
+        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(format!("Failed to create multifield builder with size {size}"))) } else { Ok(MultifieldBuilder::new(Rc::clone(self), raw)) }
+    }
+}
 impl Drop for EnvironmentInner {
     fn drop(&mut self) {
         unsafe { clips::DestroyEnvironment(self.raw) };
@@ -255,7 +266,7 @@ impl Environment {
     /// Returns `ClipsError::CreateEnvironmentError` if the environment cannot be created.
     pub fn new() -> Result<Self, ClipsError> {
         let raw = unsafe { clips::CreateEnvironment() };
-        if raw.is_null() { Err(ClipsError::CreateEnvironmentError) } else { Ok(Self { inner: Rc::new(EnvironmentInner { raw, udfs: std::cell::RefCell::new(Vec::new()) }) }) }
+        if raw.is_null() { Err(ClipsError::CreateEnvironmentError) } else { Ok(Self { inner: EnvironmentInner::new()?.into() }) }
     }
 
     /// Creates a [`FactBuilder`] for the specified `deftemplate`.
@@ -352,8 +363,7 @@ impl Environment {
     /// }).unwrap();
     /// ```
     pub fn multifield_builder<'env>(&'env mut self, size: usize) -> Result<MultifieldBuilder<'env>, ClipsError> {
-        let raw = unsafe { clips::CreateMultifieldBuilder(self.inner.raw, size) };
-        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(format!("Failed to create multifield builder with size {size}"))) } else { Ok(MultifieldBuilder::new(self.inner.clone(), raw)) }
+        self.inner.multifield_builder(size)
     }
 
     /// Retracts a [`Fact`] from the environment.
