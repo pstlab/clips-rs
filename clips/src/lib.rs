@@ -226,6 +226,14 @@ mod fact;
 mod udf;
 mod value;
 
+/// Operations on facts and multifields shared by [`Environment`] and [`UdfEnv`].
+pub trait Env {
+    fn fact_builder(&mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'_>, ClipsError>;
+    fn fact_modifier(&mut self, fact: &Fact) -> Result<FactModifier<'_>, ClipsError>;
+    fn multifield_builder(&mut self, size: usize) -> Result<MultifieldBuilder<'_>, ClipsError>;
+    fn retract_fact(&mut self, fact: Fact) -> Result<(), ClipsError>;
+}
+
 #[derive(Debug)]
 struct EnvironmentInner {
     raw: *mut clips::Environment,
@@ -240,7 +248,7 @@ impl EnvironmentInner {
 
     pub(crate) fn multifield_builder<'a>(self: &Rc<Self>, size: usize) -> Result<MultifieldBuilder<'a>, ClipsError> {
         let raw = unsafe { clips::CreateMultifieldBuilder(self.raw, size) };
-        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(format!("Failed to create multifield builder with size {size}"))) } else { Ok(MultifieldBuilder::new(Rc::clone(self), raw)) }
+        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(size)) } else { Ok(MultifieldBuilder::new(Rc::clone(self), raw)) }
     }
 }
 impl Drop for EnvironmentInner {
@@ -265,8 +273,7 @@ impl Environment {
     ///
     /// Returns `ClipsError::CreateEnvironmentError` if the environment cannot be created.
     pub fn new() -> Result<Self, ClipsError> {
-        let raw = unsafe { clips::CreateEnvironment() };
-        if raw.is_null() { Err(ClipsError::CreateEnvironmentError) } else { Ok(Self { inner: EnvironmentInner::new()?.into() }) }
+        Ok(Self { inner: Rc::new(EnvironmentInner::new()?) })
     }
 
     /// Creates a [`FactBuilder`] for the specified `deftemplate`.
@@ -540,6 +547,24 @@ impl Environment {
     }
 }
 
+impl Env for Environment {
+    fn fact_builder(&mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'_>, ClipsError> {
+        Environment::fact_builder(self, template_name)
+    }
+
+    fn fact_modifier(&mut self, fact: &Fact) -> Result<FactModifier<'_>, ClipsError> {
+        Environment::fact_modifier(self, fact)
+    }
+
+    fn multifield_builder(&mut self, size: usize) -> Result<MultifieldBuilder<'_>, ClipsError> {
+        Environment::multifield_builder(self, size)
+    }
+
+    fn retract_fact(&mut self, fact: Fact) -> Result<(), ClipsError> {
+        Environment::retract_fact(self, fact)
+    }
+}
+
 /// Errors that can occur when using the CLIPS environment.
 #[derive(Debug)]
 pub enum ClipsError {
@@ -572,7 +597,7 @@ pub enum ClipsError {
     /// Target fact is no longer valid (contains the slot name).
     PutSlotInvalidTargetError(String),
     /// Failed to create a multifield builder.
-    MultifieldBuilderError(String),
+    MultifieldBuilderError(usize),
     /// Failed to assert a fact built with the fact builder.
     AssertFactError,
     /// Failed to modify a fact using the fact modifier.
@@ -627,7 +652,7 @@ impl fmt::Display for ClipsError {
             ClipsError::PutSlotAllowedValuesError(s) => write!(f, "Allowed values error for '{s}' slot"),
             ClipsError::PutSlotCardinalityError(s) => write!(f, "Cardinality error for slot: {s}"),
             ClipsError::PutSlotInvalidTargetError(s) => write!(f, "Invalid target fact for slot: {s}"),
-            ClipsError::MultifieldBuilderError(s) => write!(f, "Failed to create multifield builder: {s}"),
+            ClipsError::MultifieldBuilderError(s) => write!(f, "Failed to create multifield builder of size {s}"),
             ClipsError::AssertFactError => write!(f, "Failed to assert fact"),
             ClipsError::ModifyFactError => write!(f, "Failed to modify fact"),
             ClipsError::RetractFactError => write!(f, "Failed to retract fact"),

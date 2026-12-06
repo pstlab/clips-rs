@@ -1,6 +1,6 @@
 use clips_sys::clips;
 
-use crate::{ClipsError, ClipsValue, EnvironmentInner, Fact, FactBuilder, FactModifier, MultifieldBuilder};
+use crate::{ClipsError, ClipsValue, Env, EnvironmentInner, Fact, FactBuilder, FactModifier, MultifieldBuilder};
 use std::{
     ffi::CString,
     marker::PhantomData,
@@ -175,6 +175,24 @@ impl<'a> UdfEnv<'a> {
     }
 }
 
+impl Env for UdfEnv<'_> {
+    fn fact_builder(&mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'_>, ClipsError> {
+        UdfEnv::fact_builder(self, template_name)
+    }
+
+    fn fact_modifier(&mut self, fact: &Fact) -> Result<FactModifier<'_>, ClipsError> {
+        UdfEnv::fact_modifier(self, fact)
+    }
+
+    fn multifield_builder(&mut self, size: usize) -> Result<MultifieldBuilder<'_>, ClipsError> {
+        UdfEnv::multifield_builder(self, size)
+    }
+
+    fn retract_fact(&mut self, fact: Fact) -> Result<(), ClipsError> {
+        UdfEnv::retract_fact(self, fact)
+    }
+}
+
 /// A CLIPS value type specification for UDF arguments and return values.
 ///
 /// Multiple types can be combined using bitwise OR (`|`).
@@ -247,6 +265,11 @@ impl UDFContext {
     /// Checks if there are more arguments to retrieve.
     pub fn has_next_argument(&self) -> bool {
         unsafe { !(*self.raw).lastArg.is_null() }
+    }
+
+    /// Signals to CLIPS that an error occurred during UDF execution and halts evaluation.
+    pub fn throw_error(&mut self) {
+        unsafe { clips::UDFThrowError(self.raw) };
     }
 }
 
