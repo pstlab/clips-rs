@@ -170,8 +170,8 @@
 //!
 //! ## Limitations and Considerations
 //!
-//! - Strings passed to CLIPS must not contain interior NUL bytes (`\0`), or [`ClipsError::InvalidStringError`] is returned.
-//! - File paths passed to [`Environment::load`] must be valid UTF-8, or [`ClipsError::InvalidPathError`] is returned.
+//! - Strings passed to CLIPS must not contain interior NUL bytes (`\0`), or [`ClipsError::InvalidString`] is returned.
+//! - File paths passed to [`Environment::load`] must be valid UTF-8, or [`ClipsError::InvalidPath`] is returned.
 //! - CLIPS symbols and construct names are case-sensitive unless configured otherwise in CLIPS.
 //! - Type checking for UDFs happens at the CLIPS level; ensure your Rust closure handles all declared argument types.
 //!
@@ -243,12 +243,12 @@ struct EnvironmentInner {
 impl EnvironmentInner {
     fn new() -> Result<Self, ClipsError> {
         let raw = unsafe { clips::CreateEnvironment() };
-        if raw.is_null() { Err(ClipsError::CreateEnvironmentError) } else { Ok(Self { raw, udfs: std::cell::RefCell::new(Vec::new()) }) }
+        if raw.is_null() { Err(ClipsError::CreateEnvironment) } else { Ok(Self { raw, udfs: std::cell::RefCell::new(Vec::new()) }) }
     }
 
     pub(crate) fn multifield_builder<'a>(self: &Rc<Self>, size: usize) -> Result<MultifieldBuilder<'a>, ClipsError> {
         let raw = unsafe { clips::CreateMultifieldBuilder(self.raw, size) };
-        if raw.is_null() { Err(ClipsError::MultifieldBuilderError(size)) } else { Ok(MultifieldBuilder::new(Rc::clone(self), raw)) }
+        if raw.is_null() { Err(ClipsError::MultifieldBuilder(size)) } else { Ok(MultifieldBuilder::new(Rc::clone(self), raw)) }
     }
 }
 impl Drop for EnvironmentInner {
@@ -271,7 +271,7 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns `ClipsError::CreateEnvironmentError` if the environment cannot be created.
+    /// Returns `ClipsError::CreateEnvironment` if the environment cannot be created.
     pub fn new() -> Result<Self, ClipsError> {
         Ok(Self { inner: Rc::new(EnvironmentInner::new()?) })
     }
@@ -284,8 +284,8 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::InvalidStringError`] if `template_name` contains an interior NUL byte.
-    /// * Returns [`ClipsError::DeftemplateNotFoundError`] if the `deftemplate` does not exist in the environment.
+    /// * Returns [`ClipsError::InvalidString`] if `template_name` contains an interior NUL byte.
+    /// * Returns [`ClipsError::DeftemplateNotFound`] if the `deftemplate` does not exist in the environment.
     ///
     /// # Example
     ///
@@ -304,7 +304,7 @@ impl Environment {
         let template_name = template_name.as_ref();
         let template_name_cstr = CString::new(template_name)?;
         let raw = unsafe { clips::CreateFactBuilder(self.inner.raw, template_name_cstr.as_ptr()) };
-        if raw.is_null() { Err(ClipsError::DeftemplateNotFoundError(template_name.to_owned())) } else { Ok(FactBuilder::new(self.inner.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::DeftemplateNotFound(template_name.to_owned())) } else { Ok(FactBuilder::new(self.inner.clone(), raw)) }
     }
 
     /// Creates a [`FactModifier`] to update slot values of an existing [`Fact`].
@@ -315,8 +315,8 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::EnvironmentMismatchError`] if `fact` belongs to a different [`Environment`].
-    /// * Returns [`ClipsError::FactModifierError`] if the modifier cannot be created (for example, if `fact` has already been retracted).
+    /// * Returns [`ClipsError::EnvironmentMismatch`] if `fact` belongs to a different [`Environment`].
+    /// * Returns [`ClipsError::FactModifier`] if the modifier cannot be created (for example, if `fact` has already been retracted).
     ///
     /// # Example
     ///
@@ -338,10 +338,10 @@ impl Environment {
     /// ```
     pub fn fact_modifier<'env>(&'env mut self, fact: &Fact) -> Result<FactModifier<'env>, ClipsError> {
         if !Rc::ptr_eq(&self.inner, &fact.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let raw = unsafe { clips::CreateFactModifier(self.inner.raw, fact.raw) };
-        if raw.is_null() { Err(ClipsError::FactModifierError) } else { Ok(FactModifier::new(self.inner.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::FactModifier) } else { Ok(FactModifier::new(self.inner.clone(), raw)) }
     }
 
     /// Creates a [`MultifieldBuilder`] with the specified initial capacity.
@@ -352,7 +352,7 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::MultifieldBuilderError`] if the multifield builder cannot be created.
+    /// * Returns [`ClipsError::MultifieldBuilder`] if the multifield builder cannot be created.
     ///
     /// # Example
     ///
@@ -381,8 +381,8 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::EnvironmentMismatchError`] if `fact` belongs to a different [`Environment`].
-    /// * Returns [`ClipsError::RetractFactError`] if the fact cannot be retracted.
+    /// * Returns [`ClipsError::EnvironmentMismatch`] if `fact` belongs to a different [`Environment`].
+    /// * Returns [`ClipsError::RetractFact`] if the fact cannot be retracted.
     ///
     /// # Example
     ///
@@ -403,12 +403,12 @@ impl Environment {
     /// ```
     pub fn retract_fact(&mut self, fact: Fact) -> Result<(), ClipsError> {
         if !Rc::ptr_eq(&self.inner, &fact.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let retract_error = unsafe { clips::Retract(fact.raw) };
         match retract_error {
             clips::RetractError_RE_NO_ERROR => Ok(()),
-            _ => Err(ClipsError::RetractFactError),
+            _ => Err(ClipsError::RetractFact),
         }
     }
 
@@ -425,7 +425,7 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns [`ClipsError::InvalidStringError`] if `name` contains an interior NUL byte,
+    /// Returns [`ClipsError::InvalidString`] if `name` contains an interior NUL byte,
     /// or one of the `AddUDF*` variants if CLIPS rejects the registration.
     ///
     /// # Example
@@ -461,7 +461,7 @@ impl Environment {
     ///
     /// Returns `ClipsError::ClearError` if the clear operation fails.
     pub fn clear(&mut self) -> Result<(), ClipsError> {
-        if unsafe { clips::Clear(self.inner.raw) } { Ok(()) } else { Err(ClipsError::ClearError) }
+        if unsafe { clips::Clear(self.inner.raw) } { Ok(()) } else { Err(ClipsError::Clear) }
     }
 
     /// Loads CLIPS constructs from a string.
@@ -475,7 +475,7 @@ impl Environment {
     /// Returns `ClipsError::LoadFromStringError` if parsing fails.
     pub fn load_from_str(&mut self, string: impl AsRef<str>) -> Result<(), ClipsError> {
         let string = string.as_ref();
-        if unsafe { clips::LoadFromString(self.inner.raw, string.as_ptr() as *const c_char, string.len()) } { Ok(()) } else { Err(ClipsError::LoadFromStringError(string.to_owned())) }
+        if unsafe { clips::LoadFromString(self.inner.raw, string.as_ptr() as *const c_char, string.len()) } { Ok(()) } else { Err(ClipsError::LoadFromString(string.to_owned())) }
     }
 
     /// Loads CLIPS constructs from a file.
@@ -486,19 +486,19 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns `ClipsError::InvalidPathError` if the path is not valid UTF-8,
-    /// `ClipsError::InvalidStringError` if it contains an interior NUL byte,
-    /// `ClipsError::LoadOpenFileError` if the file cannot be opened,
-    /// or `ClipsError::LoadParsingError` if parsing fails.
+    /// Returns `ClipsError::InvalidPath` if the path is not valid UTF-8,
+    /// `ClipsError::InvalidString` if it contains an interior NUL byte,
+    /// `ClipsError::LoadOpenFile` if the file cannot be opened,
+    /// or `ClipsError::LoadParsing` if parsing fails.
     pub fn load(&mut self, path: impl AsRef<Path>) -> Result<(), ClipsError> {
-        let path_str = path.as_ref().to_str().ok_or(ClipsError::InvalidPathError)?;
+        let path_str = path.as_ref().to_str().ok_or(ClipsError::InvalidPath)?;
         let path_cstr = CString::new(path_str)?;
         let load_error = unsafe { clips::Load(self.inner.raw, path_cstr.as_ptr()) };
 
         match load_error {
             clips::LoadError_LE_NO_ERROR => Ok(()),
-            clips::LoadError_LE_OPEN_FILE_ERROR => Err(ClipsError::LoadOpenFileError(path_str.to_owned())),
-            clips::LoadError_LE_PARSING_ERROR => Err(ClipsError::LoadParsingError(path_str.to_owned())),
+            clips::LoadError_LE_OPEN_FILE_ERROR => Err(ClipsError::LoadOpenFile(path_str.to_owned())),
+            clips::LoadError_LE_PARSING_ERROR => Err(ClipsError::LoadParsing(path_str.to_owned())),
             _ => unreachable!(),
         }
     }
@@ -513,15 +513,15 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns `ClipsError::InvalidStringError` if the string contains an interior NUL byte,
-    /// or `ClipsError::BuildParsingError` if the construct is invalid.
+    /// Returns `ClipsError::InvalidString` if the string contains an interior NUL byte,
+    /// or `ClipsError::BuildParsing` if the construct is invalid.
     pub fn build(&mut self, construct: impl AsRef<str>) -> Result<(), ClipsError> {
         let construct = construct.as_ref();
         let construct_cstr = CString::new(construct)?;
         let build_error = unsafe { clips::Build(self.inner.raw, construct_cstr.as_ptr()) };
         match build_error {
             clips::BuildError_BE_NO_ERROR => Ok(()),
-            clips::BuildError_BE_COULD_NOT_BUILD_ERROR | clips::BuildError_BE_CONSTRUCT_NOT_FOUND_ERROR | clips::BuildError_BE_PARSING_ERROR => Err(ClipsError::BuildParsingError(construct.to_owned())),
+            clips::BuildError_BE_COULD_NOT_BUILD_ERROR | clips::BuildError_BE_CONSTRUCT_NOT_FOUND_ERROR | clips::BuildError_BE_PARSING_ERROR => Err(ClipsError::BuildParsing(construct.to_owned())),
             _ => unreachable!(),
         }
     }
@@ -569,67 +569,67 @@ impl Env for Environment {
 #[derive(Debug)]
 pub enum ClipsError {
     /// Failed to create a new CLIPS environment.
-    CreateEnvironmentError,
+    CreateEnvironment,
     /// Failed to clear the environment.
-    ClearError,
+    Clear,
     /// Failed to load constructs from a string.
-    LoadFromStringError(String),
+    LoadFromString(String),
     /// Failed to build a construct (contains the construct string).
-    BuildParsingError(String),
+    BuildParsing(String),
     /// Failed to open a file during load (contains the file path).
-    LoadOpenFileError(String),
+    LoadOpenFile(String),
     /// Failed to parse a file or string during load (contains the source).
-    LoadParsingError(String),
+    LoadParsing(String),
     /// Deftemplate not found when creating a fact builder (contains the template name).
-    DeftemplateNotFoundError(String),
+    DeftemplateNotFound(String),
     /// Failed to create a fact modifier (e.g., the fact was already retracted).
-    FactModifierError,
+    FactModifier,
     /// A slot was not found in a fact template (contains the slot name).
-    PutSlotSlotNotFoundError(String),
+    PutSlotSlotNotFound(String),
     /// Type mismatch when setting a slot value (contains the slot name).
-    PutSlotTypeError(String),
+    PutSlotType(String),
     /// Invalid range for a slot value (contains the slot name).
-    PutSlotRangeError(String),
+    PutSlotRange(String),
     /// Invalid value for a slot (contains the slot name).
-    PutSlotAllowedValuesError(String),
+    PutSlotAllowedValues(String),
     /// Invalid number of values for a multislot (contains the slot name).
-    PutSlotCardinalityError(String),
+    PutSlotCardinality(String),
     /// Target fact is no longer valid (contains the slot name).
-    PutSlotInvalidTargetError(String),
+    PutSlotInvalidTarget(String),
     /// Failed to create a multifield builder.
-    MultifieldBuilderError(usize),
+    MultifieldBuilder(usize),
     /// Failed to assert a fact built with the fact builder.
-    AssertFactError,
+    AssertFact,
     /// Failed to modify a fact using the fact modifier.
-    ModifyFactError,
+    ModifyFact,
     /// Failed to retract a fact.
-    RetractFactError,
+    RetractFact,
     /// Minimum number of arguments exceeds maximum for a UDF (contains the function name).
-    AddUDFMinExceedsMaxError(String),
+    AddUDFMinExceedsMax(String),
     /// Function name is already in use (contains the function name).
-    AddUDFFunctionNameInUseError(String),
+    AddUDFFunctionNameInUse(String),
     /// Invalid argument type for a UDF (contains the function name).
-    AddUDFInvalidArgumentTypeError(String),
+    AddUDFInvalidArgumentType(String),
     /// Invalid return type for a UDF (contains the function name).
-    AddUDFInvalidReturnTypeError(String),
+    AddUDFInvalidReturnType(String),
     /// Invalid string error (contains the underlying NulError).
-    InvalidStringError(std::ffi::NulError),
+    InvalidString(std::ffi::NulError),
     /// A file path was not valid UTF-8.
-    InvalidPathError,
+    InvalidPath,
     /// A fact or multifield belonged to a different environment.
-    EnvironmentMismatchError,
+    EnvironmentMismatch,
 }
 
 impl From<ffi::NulError> for ClipsError {
     fn from(err: ffi::NulError) -> Self {
-        ClipsError::InvalidStringError(err)
+        ClipsError::InvalidString(err)
     }
 }
 
 impl error::Error for ClipsError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            ClipsError::InvalidStringError(e) => Some(e),
+            ClipsError::InvalidString(e) => Some(e),
             _ => None,
         }
     }
@@ -638,31 +638,31 @@ impl error::Error for ClipsError {
 impl fmt::Display for ClipsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self {
-            ClipsError::CreateEnvironmentError => write!(f, "Failed to create environment"),
-            ClipsError::ClearError => write!(f, "Failed to clear environment"),
-            ClipsError::LoadFromStringError(s) => write!(f, "Failed to load from string: {s}"),
-            ClipsError::BuildParsingError(s) => write!(f, "Failed to build construct: {s}"),
-            ClipsError::LoadOpenFileError(s) => write!(f, "Failed to open file: {s}"),
-            ClipsError::LoadParsingError(s) => write!(f, "Failed to parse file: {s}"),
-            ClipsError::DeftemplateNotFoundError(s) => write!(f, "Deftemplate '{s}' not found"),
-            ClipsError::FactModifierError => write!(f, "Failed to create fact modifier"),
-            ClipsError::PutSlotSlotNotFoundError(s) => write!(f, "Slot '{s}' not found"),
-            ClipsError::PutSlotTypeError(s) => write!(f, "Type error for '{s}' slot"),
-            ClipsError::PutSlotRangeError(s) => write!(f, "Range error for '{s}' slot"),
-            ClipsError::PutSlotAllowedValuesError(s) => write!(f, "Allowed values error for '{s}' slot"),
-            ClipsError::PutSlotCardinalityError(s) => write!(f, "Cardinality error for slot: {s}"),
-            ClipsError::PutSlotInvalidTargetError(s) => write!(f, "Invalid target fact for slot: {s}"),
-            ClipsError::MultifieldBuilderError(s) => write!(f, "Failed to create multifield builder of size {s}"),
-            ClipsError::AssertFactError => write!(f, "Failed to assert fact"),
-            ClipsError::ModifyFactError => write!(f, "Failed to modify fact"),
-            ClipsError::RetractFactError => write!(f, "Failed to retract fact"),
-            ClipsError::AddUDFMinExceedsMaxError(s) => write!(f, "Minimum number of arguments exceeds maximum for '{s}' UDF"),
-            ClipsError::AddUDFFunctionNameInUseError(s) => write!(f, "Function name '{s}' is already in use"),
-            ClipsError::AddUDFInvalidArgumentTypeError(s) => write!(f, "Invalid argument type for '{s}' UDF"),
-            ClipsError::AddUDFInvalidReturnTypeError(s) => write!(f, "Invalid return type for '{s}' UDF"),
-            ClipsError::InvalidStringError(e) => write!(f, "Invalid string: {}", e),
-            ClipsError::InvalidPathError => write!(f, "Path is not valid UTF-8"),
-            ClipsError::EnvironmentMismatchError => write!(f, "Object belongs to a different CLIPS environment"),
+            ClipsError::CreateEnvironment => write!(f, "Failed to create environment"),
+            ClipsError::Clear => write!(f, "Failed to clear environment"),
+            ClipsError::LoadFromString(s) => write!(f, "Failed to load from string: {s}"),
+            ClipsError::BuildParsing(s) => write!(f, "Failed to build construct: {s}"),
+            ClipsError::LoadOpenFile(s) => write!(f, "Failed to open file: {s}"),
+            ClipsError::LoadParsing(s) => write!(f, "Failed to parse file: {s}"),
+            ClipsError::DeftemplateNotFound(s) => write!(f, "Deftemplate '{s}' not found"),
+            ClipsError::FactModifier => write!(f, "Failed to create fact modifier"),
+            ClipsError::PutSlotSlotNotFound(s) => write!(f, "Slot '{s}' not found"),
+            ClipsError::PutSlotType(s) => write!(f, "Type error for '{s}' slot"),
+            ClipsError::PutSlotRange(s) => write!(f, "Range error for '{s}' slot"),
+            ClipsError::PutSlotAllowedValues(s) => write!(f, "Allowed values error for '{s}' slot"),
+            ClipsError::PutSlotCardinality(s) => write!(f, "Cardinality error for slot: {s}"),
+            ClipsError::PutSlotInvalidTarget(s) => write!(f, "Invalid target fact for slot: {s}"),
+            ClipsError::MultifieldBuilder(s) => write!(f, "Failed to create multifield builder of size {s}"),
+            ClipsError::AssertFact => write!(f, "Failed to assert fact"),
+            ClipsError::ModifyFact => write!(f, "Failed to modify fact"),
+            ClipsError::RetractFact => write!(f, "Failed to retract fact"),
+            ClipsError::AddUDFMinExceedsMax(s) => write!(f, "Minimum number of arguments exceeds maximum for '{s}' UDF"),
+            ClipsError::AddUDFFunctionNameInUse(s) => write!(f, "Function name '{s}' is already in use"),
+            ClipsError::AddUDFInvalidArgumentType(s) => write!(f, "Invalid argument type for '{s}' UDF"),
+            ClipsError::AddUDFInvalidReturnType(s) => write!(f, "Invalid return type for '{s}' UDF"),
+            ClipsError::InvalidString(e) => write!(f, "Invalid string: {}", e),
+            ClipsError::InvalidPath => write!(f, "Path is not valid UTF-8"),
+            ClipsError::EnvironmentMismatch => write!(f, "Object belongs to a different CLIPS environment"),
         }
     }
 }
@@ -699,7 +699,7 @@ mod tests {
     fn test_load_from_string_error() {
         let mut env = Environment::new().unwrap();
         let result = env.load_from_str("(deftemplate test_deftemplate");
-        assert!(matches!(result, Err(ClipsError::LoadFromStringError(_))));
+        assert!(matches!(result, Err(ClipsError::LoadFromString(_))));
     }
 
     #[test]
@@ -714,7 +714,7 @@ mod tests {
     fn test_load_from_file_error() {
         let mut env = Environment::new().unwrap();
         let result = env.load("non_existent_file.clp");
-        assert!(matches!(result, Err(ClipsError::LoadOpenFileError(_))));
+        assert!(matches!(result, Err(ClipsError::LoadOpenFile(_))));
     }
 
     #[test]
@@ -752,7 +752,7 @@ mod tests {
         let fact = env.fact_builder("test_template").unwrap().put_int("a", 1).unwrap().assert().unwrap();
 
         let result = env.fact_modifier(&fact).unwrap().put_int("missing", 2);
-        assert!(matches!(result, Err(ClipsError::PutSlotSlotNotFoundError(_))));
+        assert!(matches!(result, Err(ClipsError::PutSlotSlotNotFound(_))));
     }
 
     #[test]
@@ -763,7 +763,7 @@ mod tests {
         let fact = env.fact_builder("test_range_template").unwrap().put_float("value", 5.0).unwrap().assert().unwrap();
 
         let result = env.fact_modifier(&fact).unwrap().put_float("value", 99.0);
-        assert!(matches!(result, Err(ClipsError::PutSlotRangeError(_))));
+        assert!(matches!(result, Err(ClipsError::PutSlotRange(_))));
     }
 
     #[test]
@@ -774,7 +774,7 @@ mod tests {
         let fact = env.fact_builder("test_allowed_template").unwrap().put_symbol("color", "red").unwrap().assert().unwrap();
 
         let result = env.fact_modifier(&fact).unwrap().put_symbol("color", "yellow");
-        assert!(matches!(result, Err(ClipsError::PutSlotAllowedValuesError(_))));
+        assert!(matches!(result, Err(ClipsError::PutSlotAllowedValues(_))));
     }
 
     #[test]
@@ -815,9 +815,9 @@ mod tests {
         let mf1 = env1.multifield_builder(1).unwrap().put_int(1).create();
         let fact1 = env1.fact_builder("item").unwrap().put_multifield("values", &mf1).unwrap().assert().unwrap();
 
-        assert!(matches!(env2.fact_builder("item").unwrap().put_multifield("values", &mf1), Err(ClipsError::EnvironmentMismatchError)));
-        assert!(matches!(env2.fact_modifier(&fact1), Err(ClipsError::EnvironmentMismatchError)));
-        assert!(matches!(env2.retract_fact(fact1), Err(ClipsError::EnvironmentMismatchError)));
+        assert!(matches!(env2.fact_builder("item").unwrap().put_multifield("values", &mf1), Err(ClipsError::EnvironmentMismatch)));
+        assert!(matches!(env2.fact_modifier(&fact1), Err(ClipsError::EnvironmentMismatch)));
+        assert!(matches!(env2.retract_fact(fact1), Err(ClipsError::EnvironmentMismatch)));
     }
 
     #[test]
@@ -1008,7 +1008,7 @@ mod tests {
     fn test_build_error() {
         let mut env = Environment::new().unwrap();
         let result = env.build("(deftemplate test_build_template");
-        assert!(matches!(result, Err(ClipsError::BuildParsingError(_))));
+        assert!(matches!(result, Err(ClipsError::BuildParsing(_))));
     }
 
     #[test]
@@ -1016,7 +1016,7 @@ mod tests {
         let mut env = Environment::new().unwrap();
         env.load_from_str("(deftemplate test_range_template (slot value (type FLOAT) (range 0.0 10.0)))").unwrap();
         let result = env.fact_builder("test_range_template").unwrap().put_float("value", 99.0);
-        assert!(matches!(result, Err(ClipsError::PutSlotRangeError(_))));
+        assert!(matches!(result, Err(ClipsError::PutSlotRange(_))));
     }
 
     #[test]
@@ -1024,12 +1024,12 @@ mod tests {
         let mut env = Environment::new().unwrap();
         env.load_from_str("(deftemplate test_allowed_template (slot color (allowed-symbols red green blue)))").unwrap();
         let result = env.fact_builder("test_allowed_template").unwrap().put_symbol("color", "yellow");
-        assert!(matches!(result, Err(ClipsError::PutSlotAllowedValuesError(_))));
+        assert!(matches!(result, Err(ClipsError::PutSlotAllowedValues(_))));
     }
 
     #[test]
     fn test_invalid_string_with_interior_nul() {
         let mut env = Environment::new().unwrap();
-        assert!(matches!(env.build("(deftemplate bad\0name)"), Err(ClipsError::InvalidStringError(_))));
+        assert!(matches!(env.build("(deftemplate bad\0name)"), Err(ClipsError::InvalidString(_))));
     }
 }

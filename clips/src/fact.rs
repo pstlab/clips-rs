@@ -117,7 +117,7 @@ impl<'env> FactBuilder<'env> {
     /// Returns an error if the slot doesn't exist, the type is mismatched, or if the multifield belongs to a different environment.
     pub fn put_multifield(self, slot_name: impl AsRef<str>, value: &Multifield) -> Result<Self, ClipsError> {
         if !Rc::ptr_eq(&self.env, &value.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let slot_name_cstr = CString::new(slot_name.as_ref())?;
         let err = unsafe { clips::FBPutSlotMultifield(self.raw, slot_name_cstr.as_ptr(), value.raw) };
@@ -129,10 +129,10 @@ impl<'env> FactBuilder<'env> {
     ///
     /// # Errors
     ///
-    /// Returns `ClipsError::AssertFactError` if the fact cannot be asserted.
+    /// Returns `ClipsError::AssertFact` if the fact cannot be asserted.
     pub fn assert(self) -> Result<Fact, ClipsError> {
         let raw = unsafe { clips::FBAssert(self.raw) };
-        if raw.is_null() { Err(ClipsError::AssertFactError) } else { Ok(Fact::new(self.env.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::AssertFact) } else { Ok(Fact::new(self.env.clone(), raw)) }
     }
 
     /// Creates a multifield builder for constructing a multifield value to be assigned to a slot.
@@ -227,7 +227,7 @@ impl<'env> FactModifier<'env> {
     /// Returns an error if the slot doesn't exist, the type is mismatched, or if the multifield belongs to a different environment.
     pub fn put_multifield(self, slot_name: impl AsRef<str>, value: &Multifield) -> Result<Self, ClipsError> {
         if !Rc::ptr_eq(&self.env, &value.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let slot_name_cstr = CString::new(slot_name.as_ref())?;
         let err = unsafe { clips::FMPutSlotMultifield(self.raw, slot_name_cstr.as_ptr(), value.raw) };
@@ -239,10 +239,10 @@ impl<'env> FactModifier<'env> {
     ///
     /// # Errors
     ///
-    /// Returns `ClipsError::ModifyFactError` if the fact cannot be modified.
+    /// Returns `ClipsError::ModifyFact` if the fact cannot be modified.
     pub fn modify(self) -> Result<Fact, ClipsError> {
         let raw = unsafe { clips::FMModify(self.raw) };
-        if raw.is_null() { Err(ClipsError::ModifyFactError) } else { Ok(Fact::new(self.env.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::ModifyFact) } else { Ok(Fact::new(self.env.clone(), raw)) }
     }
 
     /// Creates a multifield builder for constructing a multifield value to be assigned to a slot.
@@ -264,11 +264,11 @@ impl Drop for FactModifier<'_> {
 fn check_put_slot_error(err: clips::PutSlotError, slot_name: impl AsRef<str>) -> Result<(), ClipsError> {
     match err {
         clips::PutSlotError_PSE_NO_ERROR => Ok(()),
-        clips::PutSlotError_PSE_SLOT_NOT_FOUND_ERROR => Err(ClipsError::PutSlotSlotNotFoundError(slot_name.as_ref().to_owned())),
-        clips::PutSlotError_PSE_TYPE_ERROR => Err(ClipsError::PutSlotTypeError(slot_name.as_ref().to_owned())),
-        clips::PutSlotError_PSE_RANGE_ERROR => Err(ClipsError::PutSlotRangeError(slot_name.as_ref().to_owned())),
-        clips::PutSlotError_PSE_ALLOWED_VALUES_ERROR => Err(ClipsError::PutSlotAllowedValuesError(slot_name.as_ref().to_owned())),
-        clips::PutSlotError_PSE_CARDINALITY_ERROR => Err(ClipsError::PutSlotCardinalityError(slot_name.as_ref().to_owned())),
-        _ => Err(ClipsError::PutSlotInvalidTargetError(slot_name.as_ref().to_owned())),
+        clips::PutSlotError_PSE_SLOT_NOT_FOUND_ERROR => Err(ClipsError::PutSlotSlotNotFound(slot_name.as_ref().to_owned())),
+        clips::PutSlotError_PSE_TYPE_ERROR => Err(ClipsError::PutSlotType(slot_name.as_ref().to_owned())),
+        clips::PutSlotError_PSE_RANGE_ERROR => Err(ClipsError::PutSlotRange(slot_name.as_ref().to_owned())),
+        clips::PutSlotError_PSE_ALLOWED_VALUES_ERROR => Err(ClipsError::PutSlotAllowedValues(slot_name.as_ref().to_owned())),
+        clips::PutSlotError_PSE_CARDINALITY_ERROR => Err(ClipsError::PutSlotCardinality(slot_name.as_ref().to_owned())),
+        _ => Err(ClipsError::PutSlotInvalidTarget(slot_name.as_ref().to_owned())),
     }
 }

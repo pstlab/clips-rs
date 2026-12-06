@@ -17,7 +17,7 @@ pub(super) struct UdfData {
     callback: Box<UdfCallback>,
 }
 
-/// Non-owning view of a CLIPS [`Environment`] passed to user-defined functions.
+/// Non-owning view of a CLIPS [`clips::Environment`] passed to user-defined functions.
 ///
 /// Exposes safe [`Fact`] and [`Multifield`] operations while preventing destructive
 /// actions (such as `clear`, `reset`, or dropping the environment) during rule execution.
@@ -42,8 +42,8 @@ impl<'a> UdfEnv<'a> {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::InvalidStringError`] if `template_name` contains an interior NUL byte.
-    /// * Returns [`ClipsError::DeftemplateNotFoundError`] if the `deftemplate` does not exist in the environment.
+    /// * Returns [`ClipsError::InvalidString`] if `template_name` contains an interior NUL byte.
+    /// * Returns [`ClipsError::DeftemplateNotFound`] if the `deftemplate` does not exist in the environment.
     ///
     /// # Example
     ///
@@ -63,7 +63,7 @@ impl<'a> UdfEnv<'a> {
     pub fn fact_builder<'b>(&'b mut self, template_name: impl AsRef<str>) -> Result<FactBuilder<'b>, ClipsError> {
         let template_name_cstr = CString::new(template_name.as_ref())?;
         let raw = unsafe { clips::CreateFactBuilder(self.env.raw, template_name_cstr.as_ptr()) };
-        if raw.is_null() { Err(ClipsError::DeftemplateNotFoundError(template_name.as_ref().to_owned())) } else { Ok(FactBuilder::new(self.env.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::DeftemplateNotFound(template_name.as_ref().to_owned())) } else { Ok(FactBuilder::new(self.env.clone(), raw)) }
     }
 
     /// Creates a [`FactModifier`] to update slot values of an existing [`Fact`].
@@ -74,8 +74,8 @@ impl<'a> UdfEnv<'a> {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::EnvironmentMismatchError`] if `fact` belongs to a different [`Environment`].
-    /// * Returns [`ClipsError::FactModifierError`] if the modifier cannot be created (for example, if `fact` has already been retracted).
+    /// * Returns [`ClipsError::EnvironmentMismatch`] if `fact` belongs to a different [`clips::Environment`].
+    /// * Returns [`ClipsError::FactModifier`] if the modifier cannot be created (for example, if `fact` has already been retracted).
     ///
     /// # Example
     ///
@@ -100,10 +100,10 @@ impl<'a> UdfEnv<'a> {
     /// ```
     pub fn fact_modifier<'b>(&'b mut self, fact: &Fact) -> Result<FactModifier<'b>, ClipsError> {
         if !Rc::ptr_eq(&self.env, &fact.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let raw = unsafe { clips::CreateFactModifier(self.env.raw, fact.raw) };
-        if raw.is_null() { Err(ClipsError::FactModifierError) } else { Ok(FactModifier::new(self.env.clone(), raw)) }
+        if raw.is_null() { Err(ClipsError::FactModifier) } else { Ok(FactModifier::new(self.env.clone(), raw)) }
     }
 
     /// Creates a [`MultifieldBuilder`] with the specified initial capacity.
@@ -114,7 +114,7 @@ impl<'a> UdfEnv<'a> {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::MultifieldBuilderError`] if the multifield builder cannot be created.
+    /// * Returns [`ClipsError::MultifieldBuilder`] if the multifield builder cannot be created.
     ///
     /// # Example
     ///
@@ -143,8 +143,8 @@ impl<'a> UdfEnv<'a> {
     ///
     /// # Errors
     ///
-    /// * Returns [`ClipsError::EnvironmentMismatchError`] if `fact` belongs to a different [`Environment`].
-    /// * Returns [`ClipsError::RetractFactError`] if the fact cannot be retracted.
+    /// * Returns [`ClipsError::EnvironmentMismatch`] if `fact` belongs to a different [`clips::Environment`].
+    /// * Returns [`ClipsError::RetractFact`] if the fact cannot be retracted.
     ///
     /// # Example
     ///
@@ -165,12 +165,12 @@ impl<'a> UdfEnv<'a> {
     /// ```
     pub fn retract_fact(&mut self, fact: Fact) -> Result<(), ClipsError> {
         if !Rc::ptr_eq(&self.env, &fact.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         let retract_error = unsafe { clips::Retract(fact.raw) };
         match retract_error {
             clips::RetractError_RE_NO_ERROR => Ok(()),
-            _ => Err(ClipsError::RetractFactError),
+            _ => Err(ClipsError::RetractFact),
         }
     }
 }
@@ -294,10 +294,10 @@ where
     unsafe { drop(Box::from_raw(user_data)) };
 
     match err {
-        clips::AddUDFError_AUE_MIN_EXCEEDS_MAX_ERROR => Err(ClipsError::AddUDFMinExceedsMaxError(name.to_owned())),
-        clips::AddUDFError_AUE_FUNCTION_NAME_IN_USE_ERROR => Err(ClipsError::AddUDFFunctionNameInUseError(name.to_owned())),
-        clips::AddUDFError_AUE_INVALID_ARGUMENT_TYPE_ERROR => Err(ClipsError::AddUDFInvalidArgumentTypeError(name.to_owned())),
-        clips::AddUDFError_AUE_INVALID_RETURN_TYPE_ERROR => Err(ClipsError::AddUDFInvalidReturnTypeError(name.to_owned())),
+        clips::AddUDFError_AUE_MIN_EXCEEDS_MAX_ERROR => Err(ClipsError::AddUDFMinExceedsMax(name.to_owned())),
+        clips::AddUDFError_AUE_FUNCTION_NAME_IN_USE_ERROR => Err(ClipsError::AddUDFFunctionNameInUse(name.to_owned())),
+        clips::AddUDFError_AUE_INVALID_ARGUMENT_TYPE_ERROR => Err(ClipsError::AddUDFInvalidArgumentType(name.to_owned())),
+        clips::AddUDFError_AUE_INVALID_RETURN_TYPE_ERROR => Err(ClipsError::AddUDFInvalidReturnType(name.to_owned())),
         _ => unreachable!(),
     }
 }

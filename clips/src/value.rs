@@ -78,7 +78,7 @@ impl<'env> MultifieldBuilder<'env> {
     /// Appends the elements of another multifield to this multifield.
     pub fn put_multifield(self, value: &Multifield) -> Result<Self, ClipsError> {
         if !Rc::ptr_eq(&self.env, &value.env) {
-            return Err(ClipsError::EnvironmentMismatchError);
+            return Err(ClipsError::EnvironmentMismatch);
         }
         unsafe { clips::MBAppendMultifield(self.raw, value.raw) };
         Ok(self)
