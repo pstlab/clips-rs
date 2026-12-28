@@ -279,7 +279,7 @@ where
 {
     let name_cstr = CString::new(name)?;
     let return_types_cstr = CString::new(format_type_list(&return_types))?;
-    let arg_types_cstr = CString::new(if arg_types.is_empty() { "*".to_string() } else { format!(";{}", arg_types.iter().map(|types| format_type_list(types)).collect::<Vec<_>>().join(";")) })?;
+    let arg_types_cstr = CString::new(if arg_types.is_empty() { "*".to_string() } else { format!("*;{}", arg_types.iter().map(|types| format_type_list(types)).collect::<Vec<_>>().join(";")) })?;
 
     let udf_data = Box::new(UdfData { env: Rc::downgrade(env), callback: Box::new(function) });
     let user_data = Box::into_raw(udf_data);

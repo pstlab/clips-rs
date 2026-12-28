@@ -1032,4 +1032,35 @@ mod tests {
         let mut env = Environment::new().unwrap();
         assert!(matches!(env.build("(deftemplate bad\0name)"), Err(ClipsError::InvalidString(_))));
     }
+
+    #[test]
+    fn variadic_udf_accepts_extra_arguments() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let mut env = Environment::new().unwrap();
+        let seen = Arc::new(AtomicUsize::new(0));
+        let seen_cb = Arc::clone(&seen);
+
+        env.add_udf("variadic", vec![Type::VOID], 2, u16::MAX, vec![vec![Type::SYMBOL]], move |_env, ctx| {
+            let mut count = 0;
+            while ctx.has_next_argument() {
+                if ctx.get_next_argument(Type::SYMBOL | Type::INTEGER).is_some() {
+                    count += 1;
+                } else {
+                    ctx.throw_error();
+                    break;
+                }
+            }
+            seen_cb.store(count, Ordering::SeqCst);
+            ClipsValue::Void()
+        })
+        .unwrap();
+
+        env.build("(defrule r => (variadic a 1 b 2))").unwrap();
+        assert_eq!(env.run(-1), 1);
+        assert_eq!(seen.load(Ordering::SeqCst), 4);
+    }
 }
